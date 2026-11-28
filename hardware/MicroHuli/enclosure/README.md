@@ -1,5 +1,8 @@
 # Larger MicroHuli battery cover
 
+For the **65 × 70 mm M3 v8 shell and chassis** with a removable roof, OLED zip-tie
+slots and reinforced servo mounts, see [MicroHuli M3 v8](body-m3-v8.md).
+
 For the corrected **60 × 70 × 50 mm body with a closed roof and small sloped
 edge**, see [the rounded 50 mm cover](body-cute-50mm.md). It retains an
 original-style OLED cable slot. Its M3 v7 revision has a 15 × 15 mm rear opening,
