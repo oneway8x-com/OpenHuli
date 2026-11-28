@@ -1,7 +1,7 @@
 // MicroHuli M3 v8. Millimetres; front = -Y; chassis plate top = Z=0.
 use <body-cute-50mm.scad>
 
-part = "body"; // body, chassis, cover, assembly, cutaway, exploded
+part = "body"; // body, chassis, cover, battery_tray, assembly, cutaway, exploded
 print_orientation = true;
 width = 65;
 depth = 70;
@@ -25,12 +25,10 @@ zip_slot_pitch = 25;
 zip_slot_z = 20;
 // Daier KCD1 snap-in drawing. Check the clip dimensions on the actual switch.
 switch_opening = [19.2, 13.2];
-switch_center = [17, 27]; // Y (toward the rear) and Z on the right side.
+switch_center = [17, 13]; // Y (toward the rear) and Z on the right side.
 switch_seat_t = 1.4;
 switch_frame_t = 2.4;
 switch_panel_width = 26;
-switch_panel_bottom = 17.5;
-switch_panel_gap = 0.25;
 m3_clearance = 3.4;
 insert_axis_x = 29.2;
 insert_boss_d = 6.8;
@@ -38,19 +36,28 @@ insert_pilot_d = 4;
 insert_pilot_depth = 4.5;
 insert_boss_h = 6.5;
 chassis_rim_t = 3.2;
-board_pitch = [50, 50];
-board_mount_z = height - 12;
-board_post_d = 8;
+cover_insert = [23.6, 32.2];
+// Owner-measured holder, rotated so the long dimension runs across the shell.
+battery_size = [60, 55, 20];
+battery_tray_size = [60.8, 62.4];
+battery_tray_top = 22.5;
+battery_tray_t = 2.4;
+battery_tray_bottom = battery_tray_top - battery_tray_t;
+battery_tray_screw = [26, -22];
+battery_cable_notch = [15, 8];
+battery_strap_slot = [11, 1.8];
 eps = 0.02;
 $fn = 64;
 
 assert(insert_axis_x + m3_clearance/2 < width/2);
 assert(insert_boss_h > insert_pilot_depth);
-assert(board_mount_z < seam_z - lip_depth);
+assert(battery_tray_top+battery_size[2] < seam_z-lip_depth);
+assert(battery_tray_size[0]/2 < width/2-wall);
+assert(switch_center[1]+switch_opening[1]/2 < battery_tray_bottom);
+assert(cover_insert[1]-insert_boss_d/2 > battery_size[1]/2);
 assert(oled_slot_z + oled_slot_size[1] < seam_z - lip_depth);
 assert(zip_slot_size[0] > zip_slot_size[1]);
-assert(switch_panel_width > switch_opening[0] + 4 + 2*switch_panel_gap);
-assert(switch_center[1] - switch_opening[1]/2 - 2 > switch_panel_bottom + switch_panel_gap);
+assert(switch_panel_width > switch_opening[0]+4);
 assert(switch_center[0] - switch_panel_width/2 > insert_boss_d/2);
 assert(switch_center[0] + switch_panel_width/2 < depth/2 - corner_radius);
 
@@ -62,9 +69,12 @@ module insert_axes() {
     for (side=[-1,1]) translate([side*insert_axis_x,0,0]) children();
 }
 
-module board_axes() {
-    for (x=[-board_pitch[0]/2,board_pitch[0]/2],
-         y=[-board_pitch[1]/2,board_pitch[1]/2]) translate([x,y,0]) children();
+module cover_axes() {
+    for (side=[-1,1]) translate([side*cover_insert[0],side*cover_insert[1],0]) children();
+}
+
+module battery_tray_axes() {
+    for (side=[-1,1]) translate([side*battery_tray_screw[0],side*battery_tray_screw[1],0]) children();
 }
 
 module shell_wall() {
@@ -83,14 +93,42 @@ module body_insert_bosses() {
     intersection() {
         union() {
             insert_axes() cylinder(d=insert_boss_d,h=insert_boss_h);
-            insert_axes() translate([0,0,seam_z-insert_boss_h])
+            cover_axes() translate([0,0,seam_z-insert_boss_h])
                 cylinder(d=insert_boss_d,h=insert_boss_h);
-            for (side=[-1,1]) scale([side,1,1]) hull() {
-                translate([width/2-wall,-1,seam_z-insert_boss_h-5.3]) cube([0.6,2,eps]);
-                translate([insert_axis_x,0,seam_z-insert_boss_h]) cylinder(d=insert_boss_d,h=eps);
+            for (side=[-1,1]) scale([side,side,1]) hull() {
+                translate([cover_insert[0]-1,depth/2-wall,seam_z-insert_boss_h-5.3])
+                    cube([2,0.6,eps]);
+                translate([cover_insert[0],cover_insert[1],seam_z-insert_boss_h])
+                    cylinder(d=insert_boss_d,h=eps);
             }
         }
         footprint(width,depth,corner_radius,0,seam_z);
+    }
+}
+
+module tray_supports() {
+    boss_z = battery_tray_bottom-insert_boss_h;
+    for (side=[-1,1]) scale([side,side,1]) {
+        hull() {
+            translate([width/2-wall-eps,battery_tray_screw[1]-2,boss_z-4.5])
+                cube([wall,4,eps]);
+            translate([battery_tray_screw[0],battery_tray_screw[1],boss_z])
+                cylinder(d=insert_boss_d,h=insert_boss_h);
+            translate([width/2-wall-eps,battery_tray_screw[1]-2,boss_z])
+                cube([wall,4,insert_boss_h]);
+        }
+    }
+    // Opposite corners catch the tray edges. The rear pad stays beyond the rocker.
+    hull() {
+        translate([-width/2,-24,battery_tray_bottom-4]) cube([wall+eps,6,eps]);
+        translate([-width/2,-24,battery_tray_bottom-1.2]) cube([4.5,6,1.2]);
+    }
+    intersection() {
+        hull() {
+            translate([width/2-wall-eps,30.4,battery_tray_bottom-4]) cube([wall,2.4,eps]);
+            translate([width/2-4.5,29.9,battery_tray_bottom-1.2]) cube([4.5,2.9,1.2]);
+        }
+        footprint(width,depth,corner_radius,base_band,seam_z-base_band);
     }
 }
 
@@ -101,11 +139,35 @@ module front_capsule(x,z,w,h) {
     }
 }
 
+module switch_pad() {
+    pad_y = switch_center[0]-switch_panel_width/2;
+    pad_z = switch_center[1]-switch_opening[1]/2-2;
+    pad_top = battery_tray_bottom-0.1;
+    hull() {
+        translate([width/2-base_wall-eps,pad_y,pad_z-1.5])
+            cube([base_wall+eps,switch_panel_width,eps]);
+        translate([width/2-switch_frame_t,pad_y,pad_z])
+            cube([switch_frame_t,switch_panel_width,pad_top-pad_z]);
+    }
+}
+
+module switch_cutout() {
+    frame_x = width/2-switch_frame_t;
+    translate([frame_x-eps,switch_center[0]-switch_opening[0]/2-2,
+               switch_center[1]-switch_opening[1]/2-2])
+        cube([switch_frame_t-switch_seat_t+eps,switch_opening[0]+4,switch_opening[1]+4]);
+    translate([frame_x-eps,switch_center[0]-switch_opening[0]/2,
+               switch_center[1]-switch_opening[1]/2])
+        cube([switch_frame_t+2*eps,switch_opening[0],switch_opening[1]]);
+}
+
 module body() {
     difference() {
         union() {
             shell_wall();
             body_insert_bosses();
+            tray_supports();
+            switch_pad();
             for (side=[-1,1])
                 translate([side*zip_slot_pitch/2-4.75,-depth/2+wall-eps,zip_slot_z-3.5])
                     cube([9.5,1.3,7]);
@@ -116,15 +178,12 @@ module body() {
             cube([oled_slot_size[0],wall+2,oled_slot_size[1]]);
         for (side=[-1,1]) front_capsule(side*zip_slot_pitch/2,zip_slot_z,
                                        zip_slot_size[0],zip_slot_size[1]);
-        // The switch and its terminals lift out with the roof.
-        translate([width/2-switch_frame_t-switch_panel_gap,
-                   switch_center[0]-switch_panel_width/2,switch_panel_bottom])
-            cube([switch_frame_t+1,switch_panel_width,seam_z-switch_panel_bottom+eps]);
-        insert_axes() {
-            translate([0,0,-eps]) cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
-            translate([0,0,seam_z-insert_pilot_depth])
-                cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
-        }
+        switch_cutout();
+        insert_axes() translate([0,0,-eps]) cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
+        cover_axes() translate([0,0,seam_z-insert_pilot_depth])
+            cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
+        battery_tray_axes() translate([0,0,battery_tray_bottom-insert_pilot_depth])
+            cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
     }
 }
 
@@ -154,32 +213,8 @@ module cover_lip() {
             footprint(lip_w-2*lip_wall,lip_d-2*lip_wall,lip_r-lip_wall,
                       seam_z-lip_depth-eps,lip_depth+0.5+2*eps);
         }
-        insert_axes() translate([0,0,seam_z-lip_depth-eps])
+        cover_axes() translate([0,0,seam_z-lip_depth-eps])
             cylinder(d=insert_boss_d+2*fit_clearance,h=lip_depth+0.5+2*eps);
-    }
-}
-
-module switch_panel() {
-    panel_y = switch_center[0]-switch_panel_width/2+switch_panel_gap;
-    panel_z = switch_panel_bottom+switch_panel_gap;
-    panel_w = switch_panel_width-2*switch_panel_gap;
-    frame_x = width/2-switch_frame_t;
-    difference() {
-        union() {
-            translate([frame_x,panel_y,panel_z])
-                cube([switch_frame_t,panel_w,seam_z-panel_z]);
-            // Taper into the roof shoulder and overlap it above the seam.
-            hull() {
-                translate([frame_x,panel_y,seam_z-eps]) cube([switch_frame_t,panel_w,eps]);
-                translate([frame_x-0.5,panel_y,seam_z+1.1]) cube([1.65,panel_w,eps]);
-            }
-        }
-        translate([frame_x-eps,switch_center[0]-switch_opening[0]/2-2,
-                   switch_center[1]-switch_opening[1]/2-2])
-            cube([switch_frame_t-switch_seat_t+eps,switch_opening[0]+4,switch_opening[1]+4]);
-        translate([frame_x-eps,switch_center[0]-switch_opening[0]/2,
-                   switch_center[1]-switch_opening[1]/2])
-            cube([switch_frame_t+2*eps,switch_opening[0],switch_opening[1]]);
     }
 }
 
@@ -188,13 +223,39 @@ module cover() {
         union() {
             cover_skin();
             cover_lip();
-            switch_panel();
-            board_axes() translate([0,0,board_mount_z]) cylinder(d=board_post_d,h=height-board_mount_z);
-            insert_axes() translate([0,0,seam_z]) cylinder(d=6.4,h=height-seam_z);
+            intersection() {
+                cover_axes() translate([0,0,seam_z]) cylinder(d=6.4,h=height-seam_z);
+                footprint(width,depth,corner_radius,seam_z,height-seam_z);
+            }
         }
-        board_axes() translate([0,0,board_mount_z-eps])
-            cylinder(d=m3_clearance,h=height-board_mount_z+2*eps);
-        insert_axes() translate([0,0,seam_z-eps]) cylinder(d=m3_clearance,h=height-seam_z+2*eps);
+        cover_axes() translate([0,0,seam_z-eps]) cylinder(d=m3_clearance,h=height-seam_z+2*eps);
+    }
+}
+
+module battery_tray() {
+    cut_height = battery_tray_t+2.1+2*eps;
+    difference() {
+        union() {
+            footprint(battery_tray_size[0],battery_tray_size[1],1.5,
+                      battery_tray_bottom,battery_tray_t);
+            for (side=[-1,1]) scale([1,side,1])
+                translate([-26,battery_size[1]/2+0.5,battery_tray_top-eps])
+                    cube([52,1.2,2.1+eps]);
+        }
+        translate([-battery_cable_notch[0]/2,-battery_tray_size[1]/2-eps,battery_tray_bottom-eps])
+            cube([battery_cable_notch[0],battery_cable_notch[1]+eps,cut_height]);
+        for (side=[-1,1]) scale([1,side,1])
+            translate([13.5-battery_strap_slot[0]/2,28.6-battery_strap_slot[1]/2,battery_tray_bottom-eps])
+                cube([battery_strap_slot[0],battery_strap_slot[1],cut_height]);
+        // Leave clearance around the roof bosses during vertical removal.
+        cover_axes() translate([0,0,battery_tray_bottom-eps])
+            cylinder(d=insert_boss_d+2*fit_clearance,h=cut_height);
+        battery_tray_axes() {
+            translate([0,0,battery_tray_bottom-eps])
+                cylinder(d=m3_clearance,h=battery_tray_t+2*eps);
+            translate([0,0,battery_tray_top-1.35])
+                cylinder(d1=m3_clearance,d2=6.1,h=1.35+eps);
+        }
     }
 }
 
@@ -242,6 +303,9 @@ if (part == "body") body();
 else if (part == "chassis") {
     if (print_orientation) chassis_printed();
     else chassis();
+} else if (part == "battery_tray") {
+    if (print_orientation) translate([0,0,-battery_tray_bottom]) battery_tray();
+    else battery_tray();
 } else if (part == "cover") {
     if (print_orientation) translate([0,0,height]) rotate([180,0,0]) cover();
     else cover();
@@ -252,5 +316,6 @@ else if (part == "chassis") {
             body();
             translate([-40,-40,-1]) cube([80,40,60]);
         } else body();
-    color("SteelBlue") translate([0,0,part=="exploded" ? 23 : 0]) cover();
+    color("DarkOrange") translate([0,0,part=="exploded" ? 33 : 0]) battery_tray();
+    color("SteelBlue") translate([0,0,part=="exploded" ? 50 : 0]) cover();
 } else assert(false,"Unknown part");

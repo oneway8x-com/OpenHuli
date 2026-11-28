@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export and check the three parts of the 65 × 70 mm MicroHuli M3 v8."""
+"""Export and check the MicroHuli M3 v8 shell, chassis, roof and battery tray."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -13,7 +13,12 @@ from build_body import render, volume
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "body-m3-v8.scad"
-PARTS = {"body": (65, 70, 45), "chassis": (65, 70, 15.996), "cover": (65, 70, 32.25)}
+PARTS = {
+    "body": (65, 70, 45),
+    "chassis": (65, 70, 15.996),
+    "cover": (65, 70, 6.6),
+    "battery_tray": (60.8, 62.4, 4.5),
+}
 STL_OPTIONS = ("--backend=CGAL", "--export-format", "binstl")
 
 
@@ -36,12 +41,24 @@ def check_assembly(openscad):
     check("cover and shell do not interfere", "body();", "translate([0,0,0.01]) cover();")
     check("cover lifts clear of the shell", "body();", "translate([0,0,4]) cover();")
     check("chassis stays below the shell seat", "chassis();", box(-40, -40, 0.01, 80, 80, 50))
-    check("battery holder can enter vertically through the uncovered shell", "body();",
-          box(-25.25, -30.25, 0.001, 50.5, 60.5, 50))
-    check("shell walls clear the measured controller envelope", "body();",
-          box(-25, -30, 18, 50, 60, 20))
-    check("cover clears the battery holder on the chassis", "cover();",
-          box(-25, -30, 0, 50, 60, 16))
+    battery_holder = box(-30, -27.5, 22.5, 60, 55, 20)
+    check("measured battery holder can enter vertically through the uncovered shell", "body();",
+          box(-30.25, -27.75, 22.501, 60.5, 55.5, 46))
+    check("seated tray clears the shell above its four supports", "body();",
+          "translate([0,0,0.01]) battery_tray();")
+    check("tray passes the top screw bosses during vertical removal", "body();",
+          "translate([0,0,18.4]) battery_tray();")
+    check("front-left pad bears on the tray underside", "body();",
+          box(-29.8, -23.8, 19.92, 1.5, 5.5, 0.12), 0.97, 1.01)
+    check("rear-right pad bears on the tray underside", "body();",
+          box(28.2, 30.15, 19.92, 1.1, 0.35, 0.12), 0.043, 0.049)
+    check("cover closes over the measured holder", "cover();", battery_holder)
+    check("holder clears the tray's locating rails", "battery_tray();",
+          box(-30, -27.5, 22.51, 60, 55, 19.99))
+    check("compact ESP32-C3 bay clears the battery tray and shell",
+          "union() { body(); chassis(); battery_tray(); }", box(-28, -30, 0.25, 19.5, 25, 18.25))
+    check("front cable notch passes through the shelf and locating rail", "battery_tray();",
+          box(-7.45, -32, 19, 14.9, 8.7, 7))
     check("rear opening is clear at Z=13–28 mm", "body();", box(-7.49, 33, 13.01, 14.98, 3, 14.98))
     check("wall remains above the lowered rear opening", "body();", box(-5, 33, 30, 10, 3, 2), 31, 33)
     check("front OLED cable passage remains clear with the lid installed",
@@ -49,17 +66,14 @@ def check_assembly(openscad):
 
     # Compare the measured opening and retention thickness to the Daier panel
     # drawing. The 22 mm inward envelope includes the bare switch terminals.
-    check("KCD1 opening is clear through the right-side cover panel", "cover();",
-          box(29, 7.41, 20.41, 5, 19.18, 13.18))
-    check("switch seat has a 1.4 mm clip land", "cover();",
-          box(29, 12, 34, 5, 10, 1), 13.9, 14.1)
-    switch_envelope = box(10.51, 7.41, 20.41, 20.57, 19.18, 13.18)
-    check("rocker and bare terminals clear the closed shell, cover, and chassis",
-          "union() { body(); cover(); chassis(); }", switch_envelope)
-    check("seated battery holder clears the rocker and terminals", switch_envelope,
-          box(-25, -30, 0, 50, 60, 16))
-    check("the rocker can lift out vertically with the cover", "body();",
-          box(10.51, 7.41, 20.41, 22.5, 19.18, 31))
+    check("KCD1 opening is clear through the right wall", "body();",
+          box(29, 7.41, 6.41, 5, 19.18, 13.18))
+    check("switch seat has a 1.4 mm clip land", "body();",
+          box(29, 12, 5, 5, 10, 1), 13.9, 14.1)
+    switch_envelope = box(10.51, 7.41, 6.41, 20.57, 19.18, 13.18)
+    check("rocker and bare terminals clear the shell, chassis, and tray",
+          "union() { body(); chassis(); battery_tray(); }", switch_envelope)
+    check("seated battery holder clears the rocker and terminals", switch_envelope, battery_holder)
 
     for side in (-1, 1):
         x = side * 12.5
@@ -70,7 +84,14 @@ def check_assembly(openscad):
         check(f"chassis screw and insert path {side:+}", "union() { body(); chassis(); }",
               cylinder(x, 0, -5, 3.2, 9.45))
         check(f"cover screw and insert path {side:+}", "union() { body(); cover(); }",
-              cylinder(x, 0, 40.55, 3.2, 10.5))
+              cylinder(side*23.6, side*32.2, 40.55, 3.2, 10.5))
+        check(f"flush tray screw and insert path {side:+}", "union() { body(); battery_tray(); }",
+              cylinder(side*26, -side*22, 15.65, 3.2, 7.1))
+        check(f"tray insert boss {side:+} has a bearing ring", "body();",
+              f"difference() {{ {cylinder(side*26, -side*22, 19.8, 6, 0.25)}"
+              f"{cylinder(side*26, -side*22, 19.7, 4.1, 0.5)} }}", 3.7, 4)
+        check(f"battery strap slot {side:+} passes through shelf and rail", "battery_tray();",
+              box(8.05, side*28.6-0.85, 19, 10.9, 1.7, 7))
         x = -24 if side < 0 else 18
         check(f"servo gusset support under the center screws {side:+}",
               "difference() { chassis_printed(); baseline_chassis(); }",
@@ -130,7 +151,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     reports = {}
     for part, expected in PARTS.items():
-        suffix = "" if part == "chassis" else "_switch"
+        suffix = "_stack" if part in ("body", "cover") else ""
         path = output / f"MicroHuli_{part}_M3_v8{suffix}.stl"
         render(openscad, SOURCE, path, *STL_OPTIONS, "-D", f'part="{part}"')
         reports[part] = mesh(path)[2]
@@ -139,7 +160,7 @@ def main():
             raise ValueError(f"{part}: got {dimensions}, expected {expected} mm")
         print(f"PASS {part}: watertight {dimensions} mm")
     checks = check_assembly(openscad)
-    (output / "body_M3_v8_switch_report.json").write_text(json.dumps({
+    (output / "body_M3_v8_stack_report.json").write_text(json.dumps({
         "parts": reports, "checks": checks,
         "qualification": "CAD geometry only; no print, load or physical fit testing",
     }, indent=2) + "\n", encoding="utf-8")
