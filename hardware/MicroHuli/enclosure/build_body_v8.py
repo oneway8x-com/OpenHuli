@@ -13,7 +13,7 @@ from build_body import render, volume
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "body-m3-v8.scad"
-PARTS = {"body": (65, 70, 45), "chassis": (65, 70, 15.996), "cover": (65, 70, 12)}
+PARTS = {"body": (65, 70, 45), "chassis": (65, 70, 15.996), "cover": (65, 70, 32.25)}
 STL_OPTIONS = ("--backend=CGAL", "--export-format", "binstl")
 
 
@@ -38,7 +38,7 @@ def check_assembly(openscad):
     check("chassis stays below the shell seat", "chassis();", box(-40, -40, 0.01, 80, 80, 50))
     check("battery holder can enter vertically through the uncovered shell", "body();",
           box(-25.25, -30.25, 0.001, 50.5, 60.5, 50))
-    check("closed shell clears the measured controller envelope", "body();",
+    check("shell walls clear the measured controller envelope", "body();",
           box(-25, -30, 18, 50, 60, 20))
     check("cover clears the battery holder on the chassis", "cover();",
           box(-25, -30, 0, 50, 60, 16))
@@ -46,6 +46,20 @@ def check_assembly(openscad):
     check("wall remains above the lowered rear opening", "body();", box(-5, 33, 30, 10, 3, 2), 31, 33)
     check("front OLED cable passage remains clear with the lid installed",
           "union() { body(); cover(); }", box(-9.99, -36, 40.01, 19.98, 3, 2.98))
+
+    # Compare the measured opening and retention thickness to the Daier panel
+    # drawing. The 22 mm inward envelope includes the bare switch terminals.
+    check("KCD1 opening is clear through the right-side cover panel", "cover();",
+          box(29, 7.41, 20.41, 5, 19.18, 13.18))
+    check("switch seat has a 1.4 mm clip land", "cover();",
+          box(29, 12, 34, 5, 10, 1), 13.9, 14.1)
+    switch_envelope = box(10.51, 7.41, 20.41, 20.57, 19.18, 13.18)
+    check("rocker and bare terminals clear the closed shell, cover, and chassis",
+          "union() { body(); cover(); chassis(); }", switch_envelope)
+    check("seated battery holder clears the rocker and terminals", switch_envelope,
+          box(-25, -30, 0, 50, 60, 16))
+    check("the rocker can lift out vertically with the cover", "body();",
+          box(10.51, 7.41, 20.41, 22.5, 19.18, 31))
 
     for side in (-1, 1):
         x = side * 12.5
@@ -116,7 +130,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     reports = {}
     for part, expected in PARTS.items():
-        path = output / f"MicroHuli_{part}_M3_v8.stl"
+        suffix = "" if part == "chassis" else "_switch"
+        path = output / f"MicroHuli_{part}_M3_v8{suffix}.stl"
         render(openscad, SOURCE, path, *STL_OPTIONS, "-D", f'part="{part}"')
         reports[part] = mesh(path)[2]
         dimensions = reports[part]["size_mm"]
@@ -124,7 +139,7 @@ def main():
             raise ValueError(f"{part}: got {dimensions}, expected {expected} mm")
         print(f"PASS {part}: watertight {dimensions} mm")
     checks = check_assembly(openscad)
-    (output / "body_M3_v8_report.json").write_text(json.dumps({
+    (output / "body_M3_v8_switch_report.json").write_text(json.dumps({
         "parts": reports, "checks": checks,
         "qualification": "CAD geometry only; no print, load or physical fit testing",
     }, indent=2) + "\n", encoding="utf-8")

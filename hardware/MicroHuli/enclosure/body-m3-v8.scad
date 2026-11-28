@@ -23,6 +23,14 @@ oled_slot_z = 40;
 zip_slot_size = [5.5, 3];
 zip_slot_pitch = 25;
 zip_slot_z = 20;
+// Daier KCD1 snap-in drawing. Check the clip dimensions on the actual switch.
+switch_opening = [19.2, 13.2];
+switch_center = [17, 27]; // Y (toward the rear) and Z on the right side.
+switch_seat_t = 1.4;
+switch_frame_t = 2.4;
+switch_panel_width = 26;
+switch_panel_bottom = 17.5;
+switch_panel_gap = 0.25;
 m3_clearance = 3.4;
 insert_axis_x = 29.2;
 insert_boss_d = 6.8;
@@ -41,6 +49,10 @@ assert(insert_boss_h > insert_pilot_depth);
 assert(board_mount_z < seam_z - lip_depth);
 assert(oled_slot_z + oled_slot_size[1] < seam_z - lip_depth);
 assert(zip_slot_size[0] > zip_slot_size[1]);
+assert(switch_panel_width > switch_opening[0] + 4 + 2*switch_panel_gap);
+assert(switch_center[1] - switch_opening[1]/2 - 2 > switch_panel_bottom + switch_panel_gap);
+assert(switch_center[0] - switch_panel_width/2 > insert_boss_d/2);
+assert(switch_center[0] + switch_panel_width/2 < depth/2 - corner_radius);
 
 module footprint(w,d,r,z,h) {
     translate([0,0,z]) linear_extrude(height=h) rounded_rectangle(w,d,r);
@@ -104,6 +116,10 @@ module body() {
             cube([oled_slot_size[0],wall+2,oled_slot_size[1]]);
         for (side=[-1,1]) front_capsule(side*zip_slot_pitch/2,zip_slot_z,
                                        zip_slot_size[0],zip_slot_size[1]);
+        // The switch and its terminals lift out with the roof.
+        translate([width/2-switch_frame_t-switch_panel_gap,
+                   switch_center[0]-switch_panel_width/2,switch_panel_bottom])
+            cube([switch_frame_t+1,switch_panel_width,seam_z-switch_panel_bottom+eps]);
         insert_axes() {
             translate([0,0,-eps]) cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
             translate([0,0,seam_z-insert_pilot_depth])
@@ -143,11 +159,36 @@ module cover_lip() {
     }
 }
 
+module switch_panel() {
+    panel_y = switch_center[0]-switch_panel_width/2+switch_panel_gap;
+    panel_z = switch_panel_bottom+switch_panel_gap;
+    panel_w = switch_panel_width-2*switch_panel_gap;
+    frame_x = width/2-switch_frame_t;
+    difference() {
+        union() {
+            translate([frame_x,panel_y,panel_z])
+                cube([switch_frame_t,panel_w,seam_z-panel_z]);
+            // Taper into the roof shoulder and overlap it above the seam.
+            hull() {
+                translate([frame_x,panel_y,seam_z-eps]) cube([switch_frame_t,panel_w,eps]);
+                translate([frame_x-0.5,panel_y,seam_z+1.1]) cube([1.65,panel_w,eps]);
+            }
+        }
+        translate([frame_x-eps,switch_center[0]-switch_opening[0]/2-2,
+                   switch_center[1]-switch_opening[1]/2-2])
+            cube([switch_frame_t-switch_seat_t+eps,switch_opening[0]+4,switch_opening[1]+4]);
+        translate([frame_x-eps,switch_center[0]-switch_opening[0]/2,
+                   switch_center[1]-switch_opening[1]/2])
+            cube([switch_frame_t+2*eps,switch_opening[0],switch_opening[1]]);
+    }
+}
+
 module cover() {
     difference() {
         union() {
             cover_skin();
             cover_lip();
+            switch_panel();
             board_axes() translate([0,0,board_mount_z]) cylinder(d=board_post_d,h=height-board_mount_z);
             insert_axes() translate([0,0,seam_z]) cylinder(d=6.4,h=height-seam_z);
         }
