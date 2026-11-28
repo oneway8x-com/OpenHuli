@@ -16,3 +16,5 @@ Issue-less work on `microhuli-m3-v8` from `origin/main`. Preserve v7 and the ori
 ## Remaining work / risks
 
 Physical tie fit, insert fit, cable access and printed servo-mount durability need a hardware check.
+
+Draft review: [OpenHuli PR #58](https://github.com/oneway8x-com/OpenHuli/pull/58).
