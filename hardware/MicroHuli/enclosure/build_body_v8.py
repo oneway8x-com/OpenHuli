@@ -74,6 +74,15 @@ def check_assembly(openscad):
     check("rocker and bare terminals clear the shell, chassis, and tray",
           "union() { body(); chassis(); battery_tray(); }", switch_envelope)
     check("seated battery holder clears the rocker and terminals", switch_envelope, battery_holder)
+    # The printable shell adds a narrow, sacrificial support at the center of
+    # each long bridge. The opening checks above use the trimmed shell.
+    ribs = "difference() { body_printed(); body(); }"
+    check("OLED bridge has a removable center rib", ribs,
+          box(-0.38, -34.96, 40.02, 0.76, 1.5, 2.96), 3.36, 3.39)
+    check("rear bridge has a removable center rib", ribs,
+          box(-0.38, 33.44, 13.02, 0.76, 1.5, 14.96), 17.04, 17.07)
+    check("switch bridge has a removable center rib", ribs,
+          box(31.14, 16.62, 6.42, 1.3, 0.76, 13.16), 12.99, 13.02)
 
     for side in (-1, 1):
         x = side * 12.5
@@ -151,7 +160,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     reports = {}
     for part, expected in PARTS.items():
-        suffix = "_stack" if part in ("body", "cover") else ""
+        suffix = {"body": "_stack_print", "cover": "_stack"}.get(part, "")
         path = output / f"MicroHuli_{part}_M3_v8{suffix}.stl"
         render(openscad, SOURCE, path, *STL_OPTIONS, "-D", f'part="{part}"')
         reports[part] = mesh(path)[2]
@@ -160,7 +169,7 @@ def main():
             raise ValueError(f"{part}: got {dimensions}, expected {expected} mm")
         print(f"PASS {part}: watertight {dimensions} mm")
     checks = check_assembly(openscad)
-    (output / "body_M3_v8_stack_report.json").write_text(json.dumps({
+    (output / "body_M3_v8_stack_print_report.json").write_text(json.dumps({
         "parts": reports, "checks": checks,
         "qualification": "CAD geometry only; no print, load or physical fit testing",
     }, indent=2) + "\n", encoding="utf-8")

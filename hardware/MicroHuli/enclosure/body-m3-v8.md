@@ -6,10 +6,14 @@ The assembly stacks from top to bottom as **roof → battery holder and tray →
 
 | Part | Export | Print orientation |
 | --- | --- | --- |
-| Shell | `MicroHuli_body_M3_v8_stack.stl` | Bottom rim flat on the bed |
+| Shell | `MicroHuli_body_M3_v8_stack_print.stl` | Bottom rim flat on the bed |
 | Chassis | `MicroHuli_chassis_M3_v8.stl` | Flat plate on the bed, with the servo brackets pointing up |
 | Cover | `MicroHuli_cover_M3_v8_stack.stl` | Outer roof on the bed |
 | Battery tray | `MicroHuli_battery_tray_M3_v8.stl` | Flat underside on the bed |
+
+## Printing the shell
+
+Place the bottom rim flat on the bed. The shell uses tapered transitions under the wall steps, OLED tie reinforcements and tray supports. The printable shell includes a **0.8 mm breakaway rib** across the middle of each long opening (OLED cable, rear USB, and right rocker). The ribs shorten the bridges. Clip them flush at both ends before routing cables or snapping in the rocker. The CAD clearances are measured with the ribs removed.
 
 ## Fit and mounting
 

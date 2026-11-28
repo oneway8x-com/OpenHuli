@@ -11,6 +11,7 @@ wall = 1.6;
 roof_thickness = 1.6;
 base_wall = 1;
 base_band = 16;
+base_transition_h = 2.6;
 corner_radius = 4;
 seam_z = height - shoulder;
 fit_clearance = 0.3;
@@ -46,6 +47,7 @@ battery_tray_bottom = battery_tray_top - battery_tray_t;
 battery_tray_screw = [26, -22];
 battery_cable_notch = [15, 8];
 battery_strap_slot = [11, 1.8];
+bridge_rib_w = 0.8;
 eps = 0.02;
 $fn = 64;
 
@@ -83,8 +85,15 @@ module shell_wall() {
             translate([-width/2,-depth/2,0]) cube([width,depth,base_band+wall]);
             footprint(width,depth,corner_radius,base_band,seam_z-base_band);
         }
+        transition_z = base_band-base_transition_h;
         translate([-width/2+base_wall,-depth/2+base_wall,-1])
-            cube([width-2*base_wall,depth-2*base_wall,base_band+1+eps]);
+            cube([width-2*base_wall,depth-2*base_wall,transition_z+1+eps]);
+        // Taper the lower square cavity into the rounded upper walls.
+        hull() {
+            translate([-width/2+base_wall,-depth/2+base_wall,transition_z])
+                cube([width-2*base_wall,depth-2*base_wall,eps]);
+            footprint(width-2*wall,depth-2*wall,corner_radius-wall,base_band-eps,2*eps);
+        }
         footprint(width-2*wall,depth-2*wall,corner_radius-wall,base_band,seam_z-base_band+eps);
     }
 }
@@ -110,8 +119,8 @@ module tray_supports() {
     boss_z = battery_tray_bottom-insert_boss_h;
     for (side=[-1,1]) scale([side,side,1]) {
         hull() {
-            translate([width/2-wall-eps,battery_tray_screw[1]-2,boss_z-4.5])
-                cube([wall,4,eps]);
+            translate([width/2-base_wall-eps,battery_tray_screw[1]-2,boss_z-9.2])
+                cube([base_wall+eps,4,eps]);
             translate([battery_tray_screw[0],battery_tray_screw[1],boss_z])
                 cylinder(d=insert_boss_d,h=insert_boss_h);
             translate([width/2-wall-eps,battery_tray_screw[1]-2,boss_z])
@@ -120,15 +129,16 @@ module tray_supports() {
     }
     // Opposite corners catch the tray edges. The rear pad stays beyond the rocker.
     hull() {
-        translate([-width/2,-24,battery_tray_bottom-4]) cube([wall+eps,6,eps]);
+        translate([-width/2,-24,battery_tray_bottom-5.1]) cube([base_wall+eps,6,eps]);
         translate([-width/2,-24,battery_tray_bottom-1.2]) cube([4.5,6,1.2]);
     }
     intersection() {
         hull() {
-            translate([width/2-wall-eps,30.4,battery_tray_bottom-4]) cube([wall,2.4,eps]);
+            translate([width/2-base_wall-eps,30.4,battery_tray_bottom-5.1])
+                cube([base_wall+eps,2.4,eps]);
             translate([width/2-4.5,29.9,battery_tray_bottom-1.2]) cube([4.5,2.9,1.2]);
         }
-        footprint(width,depth,corner_radius,base_band,seam_z-base_band);
+        footprint(width,depth,corner_radius,0,seam_z);
     }
 }
 
@@ -161,6 +171,13 @@ module switch_cutout() {
         cube([switch_frame_t+2*eps,switch_opening[0],switch_opening[1]]);
 }
 
+module oled_tie_doublers() {
+    for (side=[-1,1]) translate([side*zip_slot_pitch/2-4.75,-depth/2,0]) hull() {
+        translate([0,0,zip_slot_z-6.1]) cube([9.5,base_wall+eps,eps]);
+        translate([0,0,zip_slot_z-3.5]) cube([9.5,wall+1.28,7]);
+    }
+}
+
 module body() {
     difference() {
         union() {
@@ -168,9 +185,7 @@ module body() {
             body_insert_bosses();
             tray_supports();
             switch_pad();
-            for (side=[-1,1])
-                translate([side*zip_slot_pitch/2-4.75,-depth/2+wall-eps,zip_slot_z-3.5])
-                    cube([9.5,1.3,7]);
+            oled_tie_doublers();
         }
         translate([-usb_size/2,depth/2-wall-1,height-usb_top_offset-usb_size])
             cube([usb_size,wall+2,usb_size]);
@@ -185,6 +200,23 @@ module body() {
         battery_tray_axes() translate([0,0,battery_tray_bottom-insert_pilot_depth])
             cylinder(d=insert_pilot_d,h=insert_pilot_depth+eps);
     }
+}
+
+module body_bridge_ribs() {
+    // Sacrificial center ribs split each long horizontal bridge. Clip them
+    // out after printing to restore the full rectangular openings.
+    translate([-bridge_rib_w/2,-depth/2+eps,oled_slot_z-eps])
+        cube([bridge_rib_w,wall-2*eps,oled_slot_size[1]+2*eps]);
+    translate([-bridge_rib_w/2,depth/2-wall+eps,height-usb_top_offset-usb_size-eps])
+        cube([bridge_rib_w,wall-2*eps,usb_size+2*eps]);
+    translate([width/2-switch_seat_t+eps,
+               switch_center[0]-bridge_rib_w/2,switch_center[1]-switch_opening[1]/2-eps])
+        cube([switch_seat_t-2*eps,bridge_rib_w,switch_opening[1]+2*eps]);
+}
+
+module body_printed() {
+    body();
+    body_bridge_ribs();
 }
 
 module cover_skin() {
@@ -299,7 +331,10 @@ module chassis() {
     rotate([180,0,0]) chassis_printed();
 }
 
-if (part == "body") body();
+if (part == "body") {
+    if (print_orientation) body_printed();
+    else body();
+}
 else if (part == "chassis") {
     if (print_orientation) chassis_printed();
     else chassis();
